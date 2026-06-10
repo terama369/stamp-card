@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>受講スタンプカード</title>
+<script>
+/* ============================================================
+   ★★★ 設定はここを書き換えてください ★★★
+   ============================================================ */
+const CONFIG = {
+  // カードのタイトルとサブタイトル
+  title: "受講スタンプカード",
+  subtitle: "グループコンサル・講義に参加して星を集めよう！",
+
+  // 合言葉のリスト（1回の講義につき1つ、講義の最後に発表してください）
+  // word: 合言葉（ひらがな・英数字なんでもOK）
+  // label: スタンプの下に表示される回の名前
+  keywords: [
+    { word: "さくら",   label: "第1回" },
+    { word: "ひまわり", label: "第2回" },
+    { word: "もみじ",   label: "第3回" },
+    { word: "ゆきだるま", label: "第4回" },
+    { word: "たんぽぽ", label: "第5回" },
+    { word: "あじさい", label: "第6回" },
+    { word: "コスモス", label: "第7回" },
+    { word: "すずらん", label: "第8回" },
+    { word: "つばき",   label: "第9回" },
+    { word: "うめ",     label: "第10回" },
+  ],
+
+  // スタンプの絵柄（好きな絵文字に変更OK 例: "⭐", "🌟", "🌙", "🪐", "💫"）
+  stampEmoji: "🌟",
+
+  // 全部集めたときのメッセージ
+  completeMessage: "🌌 コンプリートおめでとうございます！ 🌌\n星が全部そろいました✨\nスクリーンショットを撮って先生に送ってね",
+
+  // カードID（期が変わったらここを変えると新しいカードとして始まります）
+  cardId: "stampcard-2026-01",
+};
+/* ============================================================ */
+</script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    background: linear-gradient(170deg, #070b22 0%, #131a3f 45%, #2a1d52 80%, #3b2360 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px 60px;
+    overflow-x: hidden;
+  }
+  /* 背景の星空 */
+  .starfield {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .bg-star {
+    position: absolute;
+    background: #fff;
+    border-radius: 50%;
+    animation: twinkle ease-in-out infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.15; transform: scale(1); }
+    50%      { opacity: 1; transform: scale(1.3); }
+  }
+  .card {
+    width: 100%;
+    max-width: 520px;
+    background: rgba(13, 18, 48, 0.88);
+    border: 2px solid rgba(140, 160, 255, 0.45);
+    border-radius: 24px;
+    box-shadow: 0 0 30px rgba(110, 120, 255, 0.25),
+                inset 0 0 40px rgba(80, 90, 200, 0.08);
+    padding: 28px 22px 32px;
+    position: relative;
+    z-index: 1;
+    backdrop-filter: blur(2px);
+  }
+  .card-header { text-align: center; margin-bottom: 6px; }
+  .card-header h1 {
+    font-size: 1.5rem;
+    color: #ffe9a8;
+    letter-spacing: 0.08em;
+    text-shadow: 0 0 14px rgba(255, 220, 130, 0.55);
+  }
+  .card-header p {
+    font-size: 0.85rem;
+    color: #aab4e8;
+    margin-top: 6px;
+  }
+  .name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 18px 0 6px;
+    font-size: 0.9rem;
+    color: #c3cbf2;
+  }
+  .name-row input {
+    flex: 1;
+    border: none;
+    border-bottom: 2px dotted #6b76c9;
+    background: transparent;
+    font-size: 1rem;
+    padding: 4px 6px;
+    color: #f0f2ff;
+    outline: none;
+    font-family: inherit;
+  }
+  .name-row input::placeholder { color: #5d67ad; }
+  .progress-wrap { margin: 14px 0 20px; }
+  .progress-text {
+    text-align: center;
+    font-size: 0.9rem;
+    color: #aab4e8;
+    margin-bottom: 6px;
+  }
+  .progress-bar {
+    height: 12px;
+    background: rgba(70, 80, 160, 0.3);
+    border: 1px solid rgba(140, 160, 255, 0.3);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  /* 天の川グラデーション */
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #7fd4ff, #b69cff, #ffd76e);
+    border-radius: 999px;
+    transition: width 0.6s ease;
+    box-shadow: 0 0 10px rgba(180, 170, 255, 0.8);
+  }
+  .stamps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+  .slot {
+    aspect-ratio: 1 / 1;
+    border: 2px dashed rgba(140, 160, 255, 0.4);
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(40, 50, 110, 0.25);
+    position: relative;
+  }
+  .slot .num {
+    font-size: 1.2rem;
+    color: #5d67ad;
+    font-weight: bold;
+  }
+  .slot .slot-label {
+    font-size: 0.6rem;
+    color: #7a85c9;
+    margin-top: 2px;
+  }
+  .slot.stamped {
+    border-style: solid;
+    border-color: #ffd76e;
+    background: radial-gradient(circle at 50% 40%, rgba(255, 215, 110, 0.22), rgba(40, 50, 110, 0.25) 70%);
+    box-shadow: 0 0 14px rgba(255, 215, 110, 0.45);
+    animation: glow 2.4s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%, 100% { box-shadow: 0 0 10px rgba(255, 215, 110, 0.35); }
+    50%      { box-shadow: 0 0 20px rgba(255, 215, 110, 0.65); }
+  }
+  .slot.stamped .stamp-mark {
+    font-size: 2rem;
+    line-height: 1;
+    transform: rotate(-8deg);
+    filter: drop-shadow(0 0 6px rgba(255, 230, 150, 0.9));
+  }
+  .slot.stamped .stamp-date {
+    font-size: 0.58rem;
+    color: #ffe9a8;
+    margin-top: 3px;
+  }
+  .slot.stamped .slot-label { color: #ffd76e; }
+  @keyframes stampIn {
+    0%   { transform: scale(3) rotate(-8deg); opacity: 0; }
+    60%  { transform: scale(0.85) rotate(-8deg); opacity: 1; }
+    80%  { transform: scale(1.1) rotate(-8deg); }
+    100% { transform: scale(1) rotate(-8deg); }
+  }
+  .slot.just-stamped .stamp-mark { animation: stampIn 0.5s ease-out; }
+  .entry {
+    background: rgba(50, 60, 130, 0.3);
+    border: 1px solid rgba(140, 160, 255, 0.25);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .entry label {
+    display: block;
+    font-size: 0.85rem;
+    color: #c3cbf2;
+    margin-bottom: 8px;
+    text-align: center;
+  }
+  .entry-row { display: flex; gap: 8px; }
+  .entry-row input {
+    flex: 1;
+    border: 2px solid rgba(140, 160, 255, 0.45);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 1rem;
+    outline: none;
+    font-family: inherit;
+    background: rgba(15, 20, 55, 0.8);
+    color: #f0f2ff;
+    min-width: 0;
+  }
+  .entry-row input::placeholder { color: #5d67ad; }
+  .entry-row input:focus {
+    border-color: #ffd76e;
+    box-shadow: 0 0 8px rgba(255, 215, 110, 0.4);
+  }
+  .entry-row button {
+    border: none;
+    background: linear-gradient(135deg, #8a7bff, #5a8dee);
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: bold;
+    padding: 10px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 0 12px rgba(130, 120, 255, 0.45);
+  }
+  .entry-row button:hover { box-shadow: 0 0 18px rgba(130, 120, 255, 0.75); }
+  .entry-row button:active { transform: scale(0.96); }
+  .message {
+    text-align: center;
+    font-size: 0.85rem;
+    min-height: 1.4em;
+    margin-top: 10px;
+    color: #ff9db0;
+    white-space: pre-line;
+  }
+  .message.ok { color: #8be8c2; }
+  .complete-banner {
+    display: none;
+    margin-top: 20px;
+    text-align: center;
+    background: linear-gradient(135deg, rgba(255, 215, 110, 0.18), rgba(180, 150, 255, 0.18));
+    border: 2px solid #ffd76e;
+    border-radius: 16px;
+    padding: 18px 14px;
+    font-size: 1rem;
+    color: #ffe9a8;
+    font-weight: bold;
+    white-space: pre-line;
+    line-height: 1.8;
+    text-shadow: 0 0 10px rgba(255, 220, 130, 0.5);
+  }
+  .complete-banner.show { display: block; animation: stampIn 0.5s ease-out; }
+  .confetti {
+    position: fixed;
+    top: -10px;
+    font-size: 1.4rem;
+    pointer-events: none;
+    animation: fall linear forwards;
+    z-index: 10;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+  footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: #7a85c9;
+    margin-top: 18px;
+  }
+</style>
+</head>
+<body>
+<div class="starfield" id="starfield"></div>
+<div class="card">
+  <div class="card-header">
+    <h1 id="title"></h1>
+    <p id="subtitle"></p>
+  </div>
+
+  <div class="name-row">
+    <span>おなまえ：</span>
+    <input type="text" id="name" placeholder="ニックネームOK">
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-text" id="progressText"></div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+
+  <div class="stamps" id="stamps"></div>
+
+  <div class="entry">
+    <label for="keyword">講義で発表された「合言葉」を入力して星をGET！</label>
+    <div class="entry-row">
+      <input type="text" id="keyword" placeholder="あいことば" autocomplete="off">
+      <button id="stampBtn">スタンプを押す</button>
+    </div>
+    <div class="message" id="message"></div>
+  </div>
+
+  <div class="complete-banner" id="completeBanner"></div>
+
+  <footer>このカードはこの端末のブラウザに保存されます。同じ端末・同じブラウザで開いてね。</footer>
+</div>
+
+<script>
+const STORAGE_KEY = CONFIG.cardId;
+const total = CONFIG.keywords.length;
+
+let state = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return { name: "", stamps: {} }; // stamps: { 0: "2026/6/10", ... } keywordsのindexがキー
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function normalize(s) {
+  // 全角英数→半角、カタカナ→ひらがな、空白除去、小文字化
+  return s.trim().toLowerCase()
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[ァ-ン]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/\s+/g, "");
+}
+
+function stampedCount() {
+  return Object.keys(state.stamps).length;
+}
+
+function render() {
+  document.getElementById("title").textContent = CONFIG.title;
+  document.getElementById("subtitle").textContent = CONFIG.subtitle;
+  document.title = CONFIG.title;
+  document.getElementById("name").value = state.name || "";
+
+  const grid = document.getElementById("stamps");
+  grid.innerHTML = "";
+  CONFIG.keywords.forEach((k, i) => {
+    const slot = document.createElement("div");
+    const date = state.stamps[i];
+    slot.className = "slot" + (date ? " stamped" : "");
+    if (date) {
+      slot.innerHTML =
+        '<div class="stamp-mark">' + CONFIG.stampEmoji + '</div>' +
+        '<div class="stamp-date">' + date + '</div>' +
+        '<div class="slot-label">' + k.label + '</div>';
+    } else {
+      slot.innerHTML =
+        '<div class="num">' + (i + 1) + '</div>' +
+        '<div class="slot-label">' + k.label + '</div>';
+    }
+    grid.appendChild(slot);
+  });
+
+  const n = stampedCount();
+  document.getElementById("progressText").textContent = "あつめた星 " + n + " / " + total + " 個";
+  document.getElementById("progressFill").style.width = (n / total * 100) + "%";
+
+  const banner = document.getElementById("completeBanner");
+  if (n >= total) {
+    banner.textContent = CONFIG.completeMessage;
+    banner.classList.add("show");
+  } else {
+    banner.classList.remove("show");
+  }
+}
+
+function tryStamp() {
+  const input = document.getElementById("keyword");
+  const msg = document.getElementById("message");
+  const word = normalize(input.value);
+  msg.className = "message";
+
+  if (!word) { msg.textContent = "合言葉を入力してね"; return; }
+
+  // 特別な合言葉（試し押しの修正用）
+  // 「りせっと」= 全部消す / 「とりけし3」= 3番のスタンプだけ消す
+  if (word === "りせっと") {
+    if (confirm("スタンプを全部消して、まっさらなカードに戻します。いいですか？")) {
+      state.stamps = {};
+      save();
+      render();
+      msg.textContent = "カードをまっさらに戻しました";
+    }
+    input.value = "";
+    return;
+  }
+  const undo = word.match(/^とりけし(\d+)$/);
+  if (undo) {
+    const i = parseInt(undo[1], 10) - 1;
+    if (state.stamps[i]) {
+      delete state.stamps[i];
+      save();
+      render();
+      msg.className = "message ok";
+      msg.textContent = (i + 1) + "番のスタンプを取り消しました";
+    } else {
+      msg.textContent = (i + 1) + "番にはまだスタンプが押されていないよ";
+    }
+    input.value = "";
+    return;
+  }
+
+  const idx = CONFIG.keywords.findIndex(k => normalize(k.word) === word);
+  if (idx === -1) {
+    msg.textContent = "合言葉がちがうみたい…もう一度確認してね";
+    return;
+  }
+  if (state.stamps[idx]) {
+    msg.textContent = "その合言葉のスタンプはもう押してあるよ！";
+    return;
+  }
+
+  const d = new Date();
+  state.stamps[idx] = d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
+  save();
+  render();
+
+  // 押したてアニメーション
+  const slot = document.getElementById("stamps").children[idx];
+  slot.classList.add("just-stamped");
+
+  msg.className = "message ok";
+  msg.textContent = CONFIG.keywords[idx].label + " の星をGET！おつかれさまでした✨";
+  input.value = "";
+
+  if (stampedCount() >= total) celebrate();
+}
+
+function celebrate() {
+  const emojis = ["⭐", "✨", "🌟", "💫", "🌙", "🪐"];
+  for (let i = 0; i < 40; i++) {
+    setTimeout(() => {
+      const e = document.createElement("div");
+      e.className = "confetti";
+      e.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      e.style.left = Math.random() * 100 + "vw";
+      e.style.animationDuration = (2.5 + Math.random() * 2) + "s";
+      document.body.appendChild(e);
+      setTimeout(() => e.remove(), 5000);
+    }, i * 80);
+  }
+}
+
+// 背景にまたたく星をちりばめる
+(function makeStarfield() {
+  const field = document.getElementById("starfield");
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement("div");
+    s.className = "bg-star";
+    const size = 1 + Math.random() * 2.5;
+    s.style.width = size + "px";
+    s.style.height = size + "px";
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.top = Math.random() * 100 + "vh";
+    s.style.animationDuration = (2 + Math.random() * 4) + "s";
+    s.style.animationDelay = (Math.random() * 4) + "s";
+    field.appendChild(s);
+  }
+})();
+
+document.getElementById("stampBtn").addEventListener("click", tryStamp);
+document.getElementById("keyword").addEventListener("keydown", e => {
+  if (e.key === "Enter") tryStamp();
+});
+document.getElementById("name").addEventListener("input", e => {
+  state.name = e.target.value;
+  save();
+});
+
+render();
+</script>
+</body>
+</html>
